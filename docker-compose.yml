@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  syspulse:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/syspulse.db:/app/backend/syspulse.db
+    restart: unless-stopped
+```
+
+---
+
+## 📄 `.dockerignore`
+```
+__pycache__/
+*.pyc
+*.pyo
+collector/test_metrics
+collector/*.o
+backend/syspulse.db

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SysPulse</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080c10;
+      --surface:   #0d1117;
+      --border:    #1e2d3d;
+      --green:     #00ff9d;
+      --cyan:      #00c8ff;
+      --red:       #ff4757;
+      --yellow:    #ffd32a;
+      --text:      #a8b8c8;
+      --text-dim:  #3d5166;
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Rajdhani', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,157,0.015) 2px,
+        rgba(0,255,157,0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .logo {
+      font-family: var(--sans);
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: var(--green);
+      text-shadow: 0 0 20px rgba(0,255,157,0.5);
+    }
+
+    .logo span { color: var(--text-dim); }
+
+    .status-bar {
+      display: flex;
+      gap: 24px;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    .status-bar .live {
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse {
+      width: 7px; height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── LAYOUT ── */
+    main {
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 20px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      animation: fadeIn 0.5s ease both;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+      opacity: 0.6;
+    }
+
+    .card.accent-cyan::before { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
+    .card.accent-red::before  { background: linear-gradient(90deg, transparent, var(--red), transparent); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.10s; }
+    .card:nth-child(3) { animation-delay: 0.15s; }
+    .card:nth-child(4) { animation-delay: 0.20s; }
+    .card:nth-child(5) { animation-delay: 0.25s; }
+
+    .card-label {
+      font-size: 0.65rem;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+
+    /* ── GAUGE ── */
+    .gauge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .gauge {
+      position: relative;
+      width: 110px; height: 110px;
+      flex-shrink: 0;
+    }
+
+    .gauge svg { transform: rotate(-90deg); }
+
+    .gauge-bg  { fill: none; stroke: var(--border); stroke-width: 8; }
+    .gauge-arc { fill: none; stroke-width: 8; stroke-linecap: round;
+                 transition: stroke-dasharray 0.8s cubic-bezier(.4,0,.2,1),
+                             stroke 0.5s ease; }
+
+    .gauge-value {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--sans);
+      font-weight: 700;
+    }
+
+    .gauge-pct  { font-size: 1.6rem; line-height: 1; }
+    .gauge-unit { font-size: 0.65rem; color: var(--text-dim); letter-spacing: 2px; margin-top: 2px; }
+
+    .gauge-stats { flex: 1; }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+    .stat-row .val { color: var(--text); font-size: 0.8rem; }
+
+    /* ── BIG NUMBER ── */
+    .big-number {
+      font-family: var(--sans);
+      font-size: 3.5rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 30px rgba(0,200,255,0.4);
+      line-height: 1;
+    }
+
+    .big-sub { font-size: 0.7rem; color: var(--text-dim); letter-spacing: 2px; margin-top: 8px; }
+
+    /* ── CHART CARD ── */
+    .chart-card {
+      grid-column: span 3;
+    }
+
+    .chart-wrap { height: 180px; position: relative; }
+
+    /* ── LOG CARD ── */
+    .log-card {
+      grid-column: span 3;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .log-card::-webkit-scrollbar { width: 4px; }
+    .log-card::-webkit-scrollbar-track { background: transparent; }
+    .log-card::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-line {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(30,45,61,0.5);
+      display: flex;
+      gap: 16px;
+    }
+
+    .log-time { color: var(--text-dim); flex-shrink: 0; }
+    .log-msg  { color: var(--text); }
+    .log-val  { color: var(--green); margin-left: auto; flex-shrink: 0; }
+
+    /* ── CONNECTING ── */
+    #connecting {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 100;
+      transition: opacity 0.4s ease;
+    }
+
+    #connecting.hidden { opacity: 0; pointer-events: none; }
+
+    .connecting-logo {
+      font-family: var(--sans);
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 8px;
+      color: var(--green);
+      text-shadow: 0 0 30px rgba(0,255,157,0.6);
+    }
+
+    .connecting-msg {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 3px;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  </style>
+</head>
+<body>
+
+<!-- Splash -->
+<div id="connecting">
+  <div class="connecting-logo">SYS<span style="color:var(--text-dim)">PULSE</span></div>
+  <div class="connecting-msg">CONNECTING TO DAEMON...</div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">SYS<span>PULSE</span></div>
+  <div class="status-bar">
+    <div class="live"><div class="pulse"></div> LIVE</div>
+    <div id="clock">--:--:--</div>
+    <div id="ws-status">WS: --</div>
+  </div>
+</header>
+
+<!-- Main grid -->
+<main>
+
+  <!-- CPU gauge -->
+  <div class="card">
+    <div class="card-label">// CPU Usage</div>
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <svg width="110" height="110" viewBox="0 0 110 110">
+          <circle class="gauge-bg"  cx="55" cy="55" r="46" />
+          <circle class="gauge-arc" cx="55" cy="55" r="46" id="cpu-arc"
+                  stroke="var(--green)"
+                  stroke-dasharray="0 289" />
+        </svg>
+        <div class="gauge-value">
+          <span class="gauge-pct" id="cpu-pct" style="color:var(--green)">--</span>
+          <span class="gauge-unit">%</span>
+        </div>
+      </div>
+      <div class="gauge-stats">
+        <div class="stat-row"><span>USER</span>   <span class="val" id="cpu-user">--</span></div>
+        <div class="stat-row"><span>SYSTEM</span> <span class="val" id="cpu-sys">--</span></div>
+        <div class="stat-row"><span>IDLE</span>   <span class="val" id="cpu-idle">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RAM gauge -->
+  <div class="card accent-cyan">
+    <div class="card-label">// Memory Usage</div>
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <svg width="110" height="110" viewBox="0 0 110 110">
+          <circle class="gauge-bg"  cx="55" cy="55" r="46" />
+          <circle class="gauge-arc" cx="55" cy="55" r="46" id="mem-arc"
+                  stroke="var(--cyan)"
+                  stroke-dasharray="0 289" />
+        </svg>
+        <div class="gauge-value">
+          <span class="gauge-pct" id="mem-pct" style="color:var(--cyan)">--</span>
+          <span class="gauge-unit">%</span>
+        </div>
+      </div>
+      <div class="gauge-stats">
+        <div class="stat-row"><span>USED</span>  <span class="val" id="mem-used">--</span></div>
+        <div class="stat-row"><span>FREE</span>  <span class="val" id="mem-free">--</span></div>
+        <div class="stat-row"><span>TOTAL</span> <span class="val" id="mem-total">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Processes -->
+  <div class="card accent-red">
+    <div class="card-label">// Active Processes</div>
+    <div class="big-number" id="proc-count">---</div>
+    <div class="big-sub">PROCESSES RUNNING</div>
+  </div>
+
+  <!-- Chart -->
+  <div class="card chart-card">
+    <div class="card-label">// Real-time History — last 60s</div>
+    <div class="chart-wrap">
+      <canvas id="history-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="card log-card">
+    <div class="card-label">// Event Log</div>
+    <div id="log-container"></div>
+  </div>
+
+</main>
+
+<script>
+  // ── Clock ──────────────────────────────────────────────────────────────────
+  function updateClock() {
+    document.getElementById('clock').textContent =
+      new Date().toTimeString().slice(0, 8);
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Gauge helper ──────────────────────────────────────────────────────────
+  const CIRC = 2 * Math.PI * 46; // ~289
+
+  function setGauge(arcId, pctId, value) {
+    const pct = Math.min(100, Math.max(0, value));
+    const fill = (pct / 100) * CIRC;
+    document.getElementById(arcId).setAttribute(
+      'stroke-dasharray', `${fill.toFixed(1)} ${(CIRC - fill).toFixed(1)}`
+    );
+    document.getElementById(pctId).textContent = pct.toFixed(1);
+
+    // Color shift on high load
+    const arc = document.getElementById(arcId);
+    if (pct > 85)      arc.setAttribute('stroke', 'var(--red)');
+    else if (pct > 65) arc.setAttribute('stroke', 'var(--yellow)');
+  }
+
+  // ── Chart ─────────────────────────────────────────────────────────────────
+  const MAX_POINTS = 60;
+  const labels  = Array(MAX_POINTS).fill('');
+  const cpuData = Array(MAX_POINTS).fill(null);
+  const memData = Array(MAX_POINTS).fill(null);
+
+  const ctx = document.getElementById('history-chart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'CPU %',
+          data: cpuData,
+          borderColor: 'rgba(0,255,157,0.9)',
+          backgroundColor: 'rgba(0,255,157,0.05)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.4,
+        },
+        {
+          label: 'MEM %',
+          data: memData,
+          borderColor: 'rgba(0,200,255,0.9)',
+          backgroundColor: 'rgba(0,200,255,0.05)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.4,
+        }
+      ]
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { display: false },
+        y: {
+          min: 0, max: 100,
+          grid:  { color: 'rgba(30,45,61,0.6)', lineWidth: 1 },
+          ticks: { color: '#3d5166', font: { family: "'Share Tech Mono'", size: 10 },
+                   callback: v => v + '%' }
+        }
+      },
+      plugins: {
+        legend: {
+          labels: { color: '#3d5166', font: { family: "'Share Tech Mono'", size: 10 },
+                    boxWidth: 12, padding: 16 }
+        },
+        tooltip: {
+          backgroundColor: '#0d1117',
+          borderColor: '#1e2d3d',
+          borderWidth: 1,
+          titleColor: '#a8b8c8',
+          bodyColor: '#a8b8c8',
+          titleFont: { family: "'Share Tech Mono'" },
+          bodyFont:  { family: "'Share Tech Mono'" },
+        }
+      }
+    }
+  });
+
+  function pushChart(cpu, mem) {
+    cpuData.push(cpu);  cpuData.shift();
+    memData.push(mem);  memData.shift();
+    chart.update('none');
+  }
+
+  // ── Log ───────────────────────────────────────────────────────────────────
+  const logContainer = document.getElementById('log-container');
+  let logCount = 0;
+
+  function addLog(msg, val) {
+    const time = new Date().toTimeString().slice(0, 8);
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-time">${time}</span>
+                      <span class="log-msg">${msg}</span>
+                      <span class="log-val">${val}</span>`;
+    logContainer.prepend(line);
+    logCount++;
+    if (logCount > 40) logContainer.lastChild?.remove();
+  }
+
+  // ── WebSocket ─────────────────────────────────────────────────────────────
+  const splash = document.getElementById('connecting');
+  const wsStatus = document.getElementById('ws-status');
+  let ws, reconnectTimer;
+
+  function connect() {
+    ws = new WebSocket('ws://localhost:8000/ws');
+
+    ws.onopen = () => {
+      wsStatus.textContent = 'WS: OK';
+      wsStatus.style.color = 'var(--green)';
+      splash.classList.add('hidden');
+      addLog('WebSocket connected', '✓');
+    };
+
+    ws.onmessage = ({ data }) => {
+      const d = JSON.parse(data);
+
+      // Gauges
+      setGauge('cpu-arc', 'cpu-pct', d.cpu);
+      setGauge('mem-arc', 'mem-pct', d.memory);
+
+      // Stats
+      document.getElementById('cpu-user').textContent  = (d.cpu_user  ?? '--') + '%';
+      document.getElementById('cpu-sys').textContent   = (d.cpu_sys   ?? '--') + '%';
+      document.getElementById('cpu-idle').textContent  = (d.cpu_idle  ?? '--') + '%';
+      document.getElementById('mem-used').textContent  = Math.round(d.used_mb) + ' MB';
+      document.getElementById('mem-free').textContent  = Math.round(d.total_mb - d.used_mb) + ' MB';
+      document.getElementById('mem-total').textContent = Math.round(d.total_mb) + ' MB';
+      document.getElementById('proc-count').textContent = d.processes;
+
+      // Chart
+      pushChart(d.cpu, d.memory);
+
+      // Log ogni 5 update
+      if (logCount % 5 === 0)
+        addLog(`cpu=${d.cpu.toFixed(1)}%  mem=${d.memory.toFixed(1)}%`, `procs: ${d.processes}`);
+    };
+
+    ws.onerror = () => {
+      wsStatus.textContent = 'WS: ERR';
+      wsStatus.style.color = 'var(--red)';
+    };
+
+    ws.onclose = () => {
+      wsStatus.textContent = 'WS: --';
+      wsStatus.style.color = '';
+      addLog('Connection lost — retrying...', '↻');
+      reconnectTimer = setTimeout(connect, 3000);
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>
